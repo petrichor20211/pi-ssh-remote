@@ -199,7 +199,7 @@ function parseRemoteTimeout(value: unknown): number {
 }
 
 function withRemoteTimeout(command: string, timeoutSeconds: number): string {
-  return `timeout --signal=TERM --kill-after=5s ${timeoutSeconds}s bash -lc ${quote(command)}`;
+  return `timeout -s TERM -k 5s ${timeoutSeconds}s bash -lc ${quote(command)}`;
 }
 
 function configuredDisplayLines(config = loadRemoteConfig()): number {

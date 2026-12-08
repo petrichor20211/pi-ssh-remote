@@ -16,7 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Rel
 
 ### Fixed
 
-- None.
+- Wrapped the collapsed `remote exec` truncation warning to the pane width; a long full-output path used to render wider than the terminal and crash Pi's renderer.
 
 ## [0.1.16] - 2026-11-12
 

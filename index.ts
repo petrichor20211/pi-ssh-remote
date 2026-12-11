@@ -141,6 +141,7 @@ const DEFAULT_TURN_MAX_BYTES = 32 * 1024;
 const MIN_MODEL_OUTPUT_BYTES = 1024;
 const OUTPUT_FOOTER_RESERVE_BYTES = 512;
 const MAX_PERSISTED_OUTPUT_BYTES = 100 * 1024 * 1024;
+const MAX_EXEC_REMOTE_BYTES = 4 * 1024 * 1024;
 const DEFAULT_REMOTE_TIMEOUT_SECONDS = 30;
 const MAX_REMOTE_TIMEOUT_SECONDS = 2_147_483_647 / 1000;
 const SESSION_STATE_ENTRY_TYPE = "pi-ssh-remote-state";
@@ -757,14 +758,24 @@ function execRemote(
       if (error) return reject(error);
       const stdout: Buffer[] = [];
       const stderr: Buffer[] = [];
+      let stdoutBytes = 0;
+      let stderrBytes = 0;
       let locallyTimedOut = false;
       const timer = setTimeout(() => {
         locallyTimedOut = true;
         stream.close();
       }, (resolvedTimeout + 8) * 1000);
       const cleanup = () => clearTimeout(timer);
-      stream.on("data", (chunk: Buffer) => stdout.push(chunk));
-      stream.stderr.on("data", (chunk: Buffer) => stderr.push(chunk));
+      // On overflow keep draining the channel instead of destroying it: closing early would race
+      // the exit-code/timeout bookkeeping below, and memory stays bounded at MAX_EXEC_REMOTE_BYTES.
+      const appendCapped = (chunks: Buffer[], bytes: number, chunk: Buffer): number => {
+        if (bytes >= MAX_EXEC_REMOTE_BYTES) return bytes;
+        const room = MAX_EXEC_REMOTE_BYTES - bytes;
+        chunks.push(chunk.length > room ? chunk.subarray(0, room) : chunk);
+        return bytes + Math.min(chunk.length, room);
+      };
+      stream.on("data", (chunk: Buffer) => { stdoutBytes = appendCapped(stdout, stdoutBytes, chunk); });
+      stream.stderr.on("data", (chunk: Buffer) => { stderrBytes = appendCapped(stderr, stderrBytes, chunk); });
       stream.once("error", (streamError: Error) => {
         cleanup();
         reject(streamError);

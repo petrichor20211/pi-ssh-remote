@@ -7,7 +7,7 @@
  */
 
 import type { Client as SshClient, ClientChannel, SFTPWrapper } from "ssh2";
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { dirname, join, posix, relative, resolve, sep } from "node:path";
 import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -140,6 +140,8 @@ const DEFAULT_EXEC_MAX_BYTES = 8 * 1024;
 const DEFAULT_TURN_MAX_BYTES = 32 * 1024;
 const MIN_MODEL_OUTPUT_BYTES = 1024;
 const OUTPUT_FOOTER_RESERVE_BYTES = 512;
+const MAX_PERSISTED_OUTPUT_BYTES = 100 * 1024 * 1024;
+const MAX_EXEC_REMOTE_BYTES = 4 * 1024 * 1024;
 const DEFAULT_REMOTE_TIMEOUT_SECONDS = 30;
 const MAX_REMOTE_TIMEOUT_SECONDS = 2_147_483_647 / 1000;
 const SESSION_STATE_ENTRY_TYPE = "pi-ssh-remote-state";
@@ -581,11 +583,23 @@ class RemoteExecAccumulator {
   private tail = Buffer.alloc(0);
   private stderrTail = Buffer.alloc(0);
   private outputFile: { path: string; fd: number } | undefined;
+  private persistedBytes = 0;
+  private persistedTruncated = false;
   private totalBytes = 0;
   private newlineCount = 0;
   private lastByte: number | undefined;
 
   constructor(private maxLines: number, private maxBytes: number) {}
+
+  private persist(chunk: Buffer): void {
+    if (!this.outputFile) return;
+    if (this.persistedBytes >= MAX_PERSISTED_OUTPUT_BYTES) { this.persistedTruncated = true; return; }
+    const room = MAX_PERSISTED_OUTPUT_BYTES - this.persistedBytes;
+    const piece = chunk.length > room ? chunk.subarray(0, room) : chunk;
+    writeSync(this.outputFile.fd, piece);
+    this.persistedBytes += piece.length;
+    this.persistedTruncated = this.persistedTruncated || piece.length < chunk.length;
+  }
 
   append(chunk: Buffer): void {
     if (!chunk.length) return;
@@ -595,10 +609,10 @@ class RemoteExecAccumulator {
 
     if (!this.outputFile && this.totalBytes > this.maxBytes) {
       this.outputFile = createOutputFile();
-      for (const previous of this.chunks) writeSync(this.outputFile.fd, previous);
+      for (const previous of this.chunks) this.persist(previous);
       this.chunks = [];
     }
-    if (this.outputFile) writeSync(this.outputFile.fd, chunk);
+    if (this.outputFile) this.persist(chunk);
     else this.chunks.push(chunk);
 
     this.tail = Buffer.concat([this.tail, chunk]);
@@ -614,7 +628,7 @@ class RemoteExecAccumulator {
   private ensureOutputFile(): string {
     if (!this.outputFile) {
       this.outputFile = createOutputFile();
-      for (const chunk of this.chunks) writeSync(this.outputFile.fd, chunk);
+      for (const chunk of this.chunks) this.persist(chunk);
       this.chunks = [];
     }
     return this.outputFile.path;
@@ -640,7 +654,8 @@ class RemoteExecAccumulator {
     if (truncated) {
       fullOutputPath = this.ensureOutputFile();
       const startLine = Math.max(1, totalLines - base.outputLines + 1);
-      text += `\n\n[Showing lines ${startLine}-${totalLines} of ${totalLines} (${formatSize(this.maxBytes)} model-output limit). Full output: ${fullOutputPath}]`;
+      const fileNote = this.persistedTruncated ? ` (persisted file truncated at ${formatSize(MAX_PERSISTED_OUTPUT_BYTES)})` : "";
+      text += `\n\n[Showing lines ${startLine}-${totalLines} of ${totalLines} (${formatSize(this.maxBytes)} model-output limit). Full output: ${fullOutputPath}${fileNote}]`;
     }
     this.close();
     return { text, content, truncation, fullOutputPath };
@@ -655,6 +670,9 @@ class RemoteExecAccumulator {
     const file = this.outputFile;
     this.outputFile = undefined;
     closeSync(file.fd);
+    // Every exec exit path funnels through close(); the mkdtemp scratch dir is removed best-effort.
+    try { rmSync(dirname(file.path), { recursive: true, force: true }); }
+    catch { /* leave it to the OS tmp cleanup */ }
   }
 }
 
@@ -740,14 +758,24 @@ function execRemote(
       if (error) return reject(error);
       const stdout: Buffer[] = [];
       const stderr: Buffer[] = [];
+      let stdoutBytes = 0;
+      let stderrBytes = 0;
       let locallyTimedOut = false;
       const timer = setTimeout(() => {
         locallyTimedOut = true;
         stream.close();
       }, (resolvedTimeout + 8) * 1000);
       const cleanup = () => clearTimeout(timer);
-      stream.on("data", (chunk: Buffer) => stdout.push(chunk));
-      stream.stderr.on("data", (chunk: Buffer) => stderr.push(chunk));
+      // On overflow keep draining the channel instead of destroying it: closing early would race
+      // the exit-code/timeout bookkeeping below, and memory stays bounded at MAX_EXEC_REMOTE_BYTES.
+      const appendCapped = (chunks: Buffer[], bytes: number, chunk: Buffer): number => {
+        if (bytes >= MAX_EXEC_REMOTE_BYTES) return bytes;
+        const room = MAX_EXEC_REMOTE_BYTES - bytes;
+        chunks.push(chunk.length > room ? chunk.subarray(0, room) : chunk);
+        return bytes + Math.min(chunk.length, room);
+      };
+      stream.on("data", (chunk: Buffer) => { stdoutBytes = appendCapped(stdout, stdoutBytes, chunk); });
+      stream.stderr.on("data", (chunk: Buffer) => { stderrBytes = appendCapped(stderr, stderrBytes, chunk); });
       stream.once("error", (streamError: Error) => {
         cleanup();
         reject(streamError);

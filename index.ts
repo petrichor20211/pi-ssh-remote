@@ -1361,8 +1361,29 @@ export default function sshRemoteExtension(pi: ExtensionAPI) {
       return;
     }
     const command = saved.command!;
-    const next = await connectInteractive(command, ctx, saved.cwd);
-    if (!next) throw new Error(lastConnectionError || "SSH remote session restore was cancelled or failed");
+    // Restore without host-key or credential prompts: a blocking prompt here would stall
+    // /reload, /fork, /resume and RPC startup. Prompts stay on the explicit /remote path.
+    let next: RemoteState;
+    try {
+      const parsed = parseSshCommand(command);
+      ctx.ui.setStatus("ssh-remote", ctx.ui.theme.fg("warning", `connecting ${endpointDisplayLabel(parsed)}…`));
+      next = await establish(parsed, saved.cwd ?? configuredCwd(command));
+    } catch (error) {
+      lastConnectionError = (error as Error).message;
+      credentialCache.resume = undefined;
+      status(ctx);
+      ctx.ui.notify(`SSH remote route not restored: ${lastConnectionError.split("\n")[0]}\nReconnect with /remote`, "warning");
+      return;
+    }
+    const previous = remote?.client;
+    remote = next;
+    previous?.end();
+    lastConnectionError = undefined;
+    lastCwd = next.cwd;
+    saveEndpointConfig(command, { remoteCwd: next.cwd }, true);
+    if (next.unavailableCwd) {
+      ctx.ui.notify(`SSH remote directory unavailable: ${next.unavailableCwd}; connected in default directory ${next.cwd}`, "warning");
+    }
     routeRemoteTools = saved.routeRemoteTools ?? true;
     const restarted = await restartForwards(saved.forwards ?? [], ctx);
     credentialCache.resume = { command, cwd: next.cwd, routeRemoteTools, forwards: restarted };

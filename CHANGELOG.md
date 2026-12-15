@@ -16,7 +16,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Rel
 
 ### Fixed
 
-- Wrapped the collapsed `remote exec` truncation warning to the pane width; a long full-output path used to render wider than the terminal and crash Pi's renderer.
+- Session restore on `/reload`, `/fork`, `/new` and `/resume` reconnects without host-key or credential prompts; a route that needs them stays remembered with a warning and reconnects on the next `/remote`, so a password-only host no longer blocks startup or RPC `get_state` (#16, #17).
+- Used the short `timeout -s`/`-k` options for remote commands so they also run on BusyBox hosts (#18).
+- Wrapped the collapsed `remote exec` truncation warning to the pane width; a long full-output path used to render wider than the terminal and crash Pi's renderer (#20).
 
 ## [0.1.16] - 2026-11-12
 

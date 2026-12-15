@@ -722,7 +722,9 @@ function renderRemoteControlResult(result: any, expanded: boolean, theme: any): 
       const hint = skipped > 0
         ? [theme.fg("muted", `... (${skipped} earlier lines, ${keyHint("app.tools.expand", "to expand")})`)]
         : [];
-      return [...hint, ...shown, ...(warning ? [theme.fg("warning", `[${warning}]`)] : [])];
+      // Wrapped, not raw: a long fullOutputPath exceeds the pane width and crashes the renderer.
+      const warningLines = warning ? new Text(theme.fg("warning", `[${warning}]`), 0, 0).render(width) : [];
+      return [...hint, ...shown, ...warningLines];
     },
     invalidate() {},
   };

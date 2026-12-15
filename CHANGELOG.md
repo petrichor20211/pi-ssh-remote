@@ -16,7 +16,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Rel
 
 ### Fixed
 
-- None.
+- Capped the persisted full-output file that truncated remote exec results point at to 100 MB, so a chatty or hostile remote command can no longer fill local disk; the exec result now states when the persisted file was truncated.
+- Capped the stdout/stderr that remote control commands accumulate in memory at 4 MB — ample for the handshake, cwd-change, mime-probe, and bounded-read commands that use that path — so a hostile SSH server streaming output until the remote timeout can no longer exhaust the agent's memory; the channel keeps draining, so exit codes and timeout handling are unchanged.
 
 ## [0.1.17] - 2026-12-15
 

@@ -12,7 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Rel
 
 ### Changed
 
-- None.
+- Bounded session-restore reconnects to 2 attempts of 10 s each; a route that does not answer in time stays remembered with a warning and reconnects on the next `/remote` (#15).
 
 ### Fixed
 

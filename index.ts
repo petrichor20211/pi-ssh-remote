@@ -142,6 +142,8 @@ const MIN_MODEL_OUTPUT_BYTES = 1024;
 const OUTPUT_FOOTER_RESERVE_BYTES = 512;
 const DEFAULT_REMOTE_TIMEOUT_SECONDS = 30;
 const MAX_REMOTE_TIMEOUT_SECONDS = 2_147_483_647 / 1000;
+const RESTORE_ATTEMPTS = 2;
+const RESTORE_ATTEMPT_TIMEOUT_MS = 10_000;
 const SESSION_STATE_ENTRY_TYPE = "pi-ssh-remote-state";
 const CACHE_KEY = "__piHpcCredentialCacheV1";
 const REMOTE_FILE_TOOL_ROUTING_DESCRIPTION = "With SSH routing active, this tool operates directly on the remote workspace.";
@@ -1352,6 +1354,28 @@ export default function sshRemoteExtension(pi: ExtensionAPI) {
     return running;
   };
 
+  // Bound a restore connect so a blackholed route cannot hold up session start; a client
+  // that finishes after the bound is closed.
+  const establishForRestore = async (parsed: ParsedSsh, cwd: string): Promise<RemoteState> => {
+    let lastError: Error = new Error("SSH remote session restore failed");
+    for (let attempt = 1; attempt <= RESTORE_ATTEMPTS; attempt++) {
+      const pending = establish(parsed, cwd);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`restore attempt timed out after ${RESTORE_ATTEMPT_TIMEOUT_MS / 1000} s`)), RESTORE_ATTEMPT_TIMEOUT_MS);
+      });
+      try {
+        return await Promise.race([pending, timeout]);
+      } catch (error) {
+        lastError = error as Error;
+        pending.then((late) => late.client.end(), () => {});
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    throw lastError;
+  };
+
   const restoreSessionRemoteState = async (saved: SessionRemoteState, ctx: any): Promise<void> => {
     lastCommand = saved.command ?? "";
     lastCwd = saved.cwd;
@@ -1367,7 +1391,7 @@ export default function sshRemoteExtension(pi: ExtensionAPI) {
     try {
       const parsed = parseSshCommand(command);
       ctx.ui.setStatus("ssh-remote", ctx.ui.theme.fg("warning", `connecting ${endpointDisplayLabel(parsed)}…`));
-      next = await establish(parsed, saved.cwd ?? configuredCwd(command));
+      next = await establishForRestore(parsed, saved.cwd ?? configuredCwd(command));
     } catch (error) {
       lastConnectionError = (error as Error).message;
       credentialCache.resume = undefined;

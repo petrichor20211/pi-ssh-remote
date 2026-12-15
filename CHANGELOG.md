@@ -12,6 +12,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Rel
 
 ### Changed
 
+- None.
+
+### Fixed
+
+- None.
+
+## [0.1.17] - 2026-12-15
+
+### Added
+
+- None.
+
+### Changed
+
 - Bounded session-restore reconnects to 2 attempts of 10 s each; a route that does not answer in time stays remembered with a warning and reconnects on the next `/remote` (#15).
 
 ### Fixed
@@ -299,7 +313,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Rel
 
 - None.
 
-[Unreleased]: https://github.com/petrichor20211/pi-ssh-remote/compare/v0.1.16...HEAD
+[Unreleased]: https://github.com/petrichor20211/pi-ssh-remote/compare/v0.1.17...HEAD
+[0.1.17]: https://github.com/petrichor20211/pi-ssh-remote/compare/v0.1.16...v0.1.17
 [0.1.16]: https://github.com/petrichor20211/pi-ssh-remote/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/petrichor20211/pi-ssh-remote/compare/v0.1.14...v0.1.15
 [0.1.14]: https://github.com/petrichor20211/pi-ssh-remote/compare/v0.1.13...v0.1.14

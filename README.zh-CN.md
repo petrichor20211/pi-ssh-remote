@@ -345,14 +345,14 @@ Host work
 
 ## 版本发布
 
-最新版本：[v0.1.16](https://github.com/petrichor20211/pi-ssh-remote/releases/tag/v0.1.16)
+最新版本：[v0.1.16](https://github.com/petrichor20211/pi-ssh-remote/releases/tag/v0.1.17)
 
 | 版本 | 日期 | 主要内容 |
 |---|---|---|
+| [0.1.17](CHANGELOG.md#0117---2026-12-15) | 2026-12-15 | 恢复会话时重连不再弹出提示且有固定时间上限，并修复 BusyBox `timeout` 兼容与 exec 警告超宽 |
 | [0.1.16](CHANGELOG.md#0116---2026-11-12) | 2026-11-12 | 断开状态不再向提示词泄漏已保存的 SSH 路由、远程命令响应中止信号，并支持不带结构化提示词选项的宿主 |
 | [0.1.15](CHANGELOG.md#0115---2026-10-11) | 2026-10-11 | 按主机解析 SSH 配置并发现默认密钥、保留路由的重连，以及界面与补全修复 |
 | [0.1.14](CHANGELOG.md#0114---2026-09-28) | 2026-09-28 | ProxyJump 跳板连接、`/remote` 参数补全及更清晰的 SSH 工具路由 |
-| [0.1.13](CHANGELOG.md#0113---2026-09-18) | 2026-09-18 | 工作目录不可用时平滑回退、延长 SSH 握手等待并修复 Windows 路径 |
 
 完整的新增内容、行为变更和 Bug 修复记录请查看 [CHANGELOG.md](CHANGELOG.md)。
 

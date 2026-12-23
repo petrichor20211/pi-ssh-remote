@@ -267,7 +267,7 @@ Host work
 
 Connect with `/remote ssh work`. Without `IdentityFile`, the default keys above are tried on each host, so ordinary `ssh -J ...` routes also work without an agent when both hosts accept a default key.
 
-This is a supported subset, not full OpenSSH compatibility: system SSH config is not read; `Match` sections and applicable `Include`, `ProxyCommand`, or hostname canonicalization are rejected. Other config directives are not implemented. `IdentitiesOnly yes` disables agent authentication entirely; `IdentityAgent none` also disables it. Config key paths resolve relative to the home directory and support `~/` and `%d/%h/%n/%p/%r/%u/%%` tokens.
+This is a supported subset, not full OpenSSH compatibility: system SSH config is not read; `Match` sections, `ProxyCommand`, and hostname canonicalization are rejected. `Include` directives are expanded recursively, including `~` paths, paths relative to `~/.ssh`, glob patterns, and includes inside `Host` blocks; missing files are ignored. Other config directives are not implemented. `IdentitiesOnly yes` disables agent authentication entirely; `IdentityAgent none` also disables it. Config key paths resolve relative to the home directory and support `~/` and `%d/%h/%n/%p/%r/%u/%%` tokens.
 
 ## Releases
 

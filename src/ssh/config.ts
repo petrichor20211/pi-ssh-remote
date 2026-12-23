@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, join, parse as parsePath, resolve } from "node:path";
 import SSHConfig, { glob as matchesSshHost } from "ssh-config";
 import { quote, shellWords } from "../shell.ts";
 
@@ -20,6 +20,64 @@ function isHomeRelativePath(filePath: string): boolean {
   return filePath === "~" || filePath.startsWith("~/");
 }
 
+const MAX_INCLUDE_DEPTH = 16;
+
+function sshGlobToRegExp(pattern: string): RegExp {
+  let source = "^";
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i]!;
+    if (ch === "*") source += ".*";
+    else if (ch === "?") source += ".";
+    else if (ch === "[") {
+      const end = pattern.indexOf("]", i + 1);
+      if (end < 0) { source += "\\["; continue; }
+      let content = pattern.slice(i + 1, end);
+      if (content.startsWith("!")) content = `^${content.slice(1)}`;
+      source += `[${content.replace(/\\/g, "\\\\")}]`;
+      i = end;
+    } else source += ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`${source}$`);
+}
+
+function expandSshIncludePattern(pattern: string): string[] {
+  let resolved: string;
+  if (pattern === "~") resolved = homedir();
+  else if (pattern.startsWith("~/") || pattern.startsWith("~\\")) resolved = join(homedir(), pattern.slice(2));
+  else if (pattern.startsWith("~")) throw new Error(`Unsupported SSH config Include path: ${pattern}`);
+  else if (isAbsolute(pattern)) resolved = pattern;
+  else resolved = resolve(join(homedir(), ".ssh"), pattern);
+  if (!/[*?[]/.test(resolved)) return existsSync(resolved) && statSync(resolved).isFile() ? [resolved] : [];
+  const root = parsePath(resolved).root;
+  const segments = resolved.slice(root.length).split(/[/\\]/).filter(Boolean);
+  let paths = [root];
+  for (const segment of segments) {
+    const next: string[] = [];
+    if (!/[*?[]/.test(segment)) {
+      for (const base of paths) {
+        const candidate = join(base, segment);
+        if (existsSync(candidate)) next.push(candidate);
+      }
+    } else {
+      const matcher = sshGlobToRegExp(segment);
+      for (const base of paths) {
+        if (!existsSync(base) || !statSync(base).isDirectory()) continue;
+        const entries = readdirSync(base).sort();
+        for (const entry of entries) {
+          if (entry.startsWith(".") && !segment.startsWith(".")) continue;
+          if (matcher.test(entry)) next.push(join(base, entry));
+        }
+      }
+    }
+    paths = next;
+  }
+  return paths.filter((path) => existsSync(path) && statSync(path).isFile());
+}
+
+function sshIncludePatterns(value: string | { val: string }[]): string[] {
+  return (typeof value === "string" ? [value] : value.map((part) => part.val)).filter(Boolean);
+}
+
 // Resolve the supported SSH config subset without executing Match/ProxyCommand
 // or requiring an OpenSSH binary. The same resolver is used for every hop.
 function loadSshConfig(): SSHConfig {
@@ -28,22 +86,42 @@ function loadSshConfig(): SSHConfig {
   return SSHConfig.parse(readFileSync(path, "utf8"));
 }
 
-function sshHostOptions(config: SSHConfig, alias: string): Record<string, string | string[]> {
-  const applicable = new SSHConfig();
+function collectApplicableLines(
+  config: SSHConfig,
+  alias: string,
+  applicable: SSHConfig,
+  chain: string[],
+): void {
   for (const line of config) {
     if (line.type !== SSHConfig.DIRECTIVE) continue;
     if (/^Match$/i.test(line.param)) throw new Error("SSH config Match sections are not supported");
     if (/^Host$/i.test(line.param) && "config" in line) {
       const patterns = typeof line.value === "string" ? line.value : line.value.map((part) => part.val);
-      if (matchesSshHost(patterns, alias)) applicable.push(...line.config);
-    } else {
-      applicable.push(line);
+      if (matchesSshHost(patterns, alias)) collectApplicableLines(line.config, alias, applicable, chain);
+      continue;
     }
+    if (/^Include$/i.test(line.param)) {
+      const patterns = sshIncludePatterns(line.value);
+      if (!patterns.length) throw new Error("SSH config Include requires a path");
+      for (const pattern of patterns) {
+        for (const included of expandSshIncludePattern(pattern)) {
+          if (chain.includes(included)) throw new Error(`Cyclic SSH config Include: ${[...chain, included].join(" → ")}`);
+          if (chain.length > MAX_INCLUDE_DEPTH) throw new Error(`SSH config Include nesting is too deep: ${[...chain, included].join(" → ")}`);
+          collectApplicableLines(SSHConfig.parse(readFileSync(included, "utf8")), alias, applicable, [...chain, included]);
+        }
+      }
+      continue;
+    }
+    applicable.push(line);
   }
+}
+
+function sshHostOptions(config: SSHConfig, alias: string): Record<string, string | string[]> {
+  const applicable = new SSHConfig();
+  collectApplicableLines(config, alias, applicable, [join(homedir(), ".ssh", "config")]);
   // Flatten matching Host blocks first: compute only merges values, never runs
   // the parser's Match exec or hostname-canonicalization subprocesses.
   const options = applicable.compute(alias, { ignoreCase: true, matchExec: false });
-  if (options.include !== undefined) throw new Error(`SSH config include is not supported for ${alias}`);
   for (const option of ["proxycommand", "canonicalizehostname"]) {
     const value = options[option];
     if (value !== undefined && value !== "none" && value !== "no") {

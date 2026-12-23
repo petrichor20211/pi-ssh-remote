@@ -16,10 +16,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Rel
 
 ### Fixed
 
+- None.
+
+## [0.1.18] - 2026-12-23
+
+### Added
+
+- None.
+
+### Changed
+
+- None.
+
+### Fixed
+
 - Connecting to a host whose login shell lacks Bash or GNU `timeout`, such as Windows OpenSSH with the default `cmd.exe`, now fails with a message naming that requirement and pointing to the README's Windows setup; it used to surface only the shell's own error, such as Windows `TIMEOUT` syntax help (#22).
 - Supported `Include` directives in `~/.ssh/config`, expanding included files recursively (including `~` paths, paths relative to `~/.ssh`, glob patterns, and includes inside `Host` blocks) instead of rejecting matching hosts with `SSH config include is not supported`; missing included files are ignored (#23).
-- Capped the persisted full-output file that truncated remote exec results point at to 100 MB, so a chatty or hostile remote command can no longer fill local disk; the exec result now states when the persisted file was truncated.
-- Capped the stdout/stderr that remote control commands accumulate in memory at 4 MB — ample for the handshake, cwd-change, mime-probe, and bounded-read commands that use that path — so a hostile SSH server streaming output until the remote timeout can no longer exhaust the agent's memory; the channel keeps draining, so exit codes and timeout handling are unchanged.
+- Capped the persisted full-output file that truncated remote exec results point at to 100 MB, so a chatty or hostile remote command can no longer fill local disk; the exec result now states when the persisted file was truncated (#21).
+- Capped the stdout/stderr that remote control commands accumulate in memory at 4 MB — ample for the handshake, cwd-change, mime-probe, and bounded-read commands that use that path — so a hostile SSH server streaming output until the remote timeout can no longer exhaust the agent's memory; the channel keeps draining, so exit codes and timeout handling are unchanged (#21).
 
 ## [0.1.17] - 2026-12-15
 
@@ -316,7 +330,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Rel
 
 - None.
 
-[Unreleased]: https://github.com/petrichor20211/pi-ssh-remote/compare/v0.1.17...HEAD
+[Unreleased]: https://github.com/petrichor20211/pi-ssh-remote/compare/v0.1.18...HEAD
+[0.1.18]: https://github.com/petrichor20211/pi-ssh-remote/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/petrichor20211/pi-ssh-remote/compare/v0.1.16...v0.1.17
 [0.1.16]: https://github.com/petrichor20211/pi-ssh-remote/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/petrichor20211/pi-ssh-remote/compare/v0.1.14...v0.1.15

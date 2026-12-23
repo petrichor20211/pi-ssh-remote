@@ -281,14 +281,14 @@ This is a supported subset, not full OpenSSH compatibility: system SSH config is
 
 ## Releases
 
-Latest release: [v0.1.16](https://github.com/petrichor20211/pi-ssh-remote/releases/tag/v0.1.17)
+Latest release: [v0.1.18](https://github.com/petrichor20211/pi-ssh-remote/releases/tag/v0.1.18)
 
 | Version | Date | Highlights |
 |---|---|---|
+| [0.1.18](CHANGELOG.md#0118---2026-12-23) | 2026-12-23 | SSH config `Include` support, clearer diagnostics for remotes missing Bash or GNU `timeout`, and capped remote exec output files and control buffers |
 | [0.1.17](CHANGELOG.md#0117---2026-12-15) | 2026-12-15 | Session restore reconnects without prompts and within a fixed time bound, plus BusyBox `timeout` and exec-warning width fixes |
 | [0.1.16](CHANGELOG.md#0116---2026-11-12) | 2026-11-12 | Disconnected sessions no longer advertise the saved SSH route, remote commands honor abort signals, and hosts without structured prompt options are supported |
 | [0.1.15](CHANGELOG.md#0115---2026-10-11) | 2026-10-11 | Per-host SSH config and default-key discovery, route-preserving reconnects, and UI/autocomplete fixes |
-| [0.1.14](CHANGELOG.md#0114---2026-09-28) | 2026-09-28 | ProxyJump connections, `/remote` argument completion, and clearer SSH tool routing |
 
 See [CHANGELOG.md](CHANGELOG.md) for the complete release history, including additions, behavior changes, and bug fixes.
 

@@ -60,6 +60,16 @@ pi install npm:pi-ssh-remote
 
 Requires Node.js 20+. The remote server must provide Bash, SFTP, and GNU `timeout`.
 
+### Windows remotes
+
+OpenSSH for Windows starts `cmd.exe` by default, which has neither Bash nor GNU `timeout`. Set its default shell to Git Bash on the Windows host, then reconnect:
+
+```powershell
+New-ItemProperty -Path 'HKLM:\SOFTWARE\OpenSSH' -Name DefaultShell `
+  -Value 'C:\Program Files\Git\bin\bash.exe' -PropertyType String -Force
+Restart-Service sshd
+```
+
 ## Quick start
 
 ```text

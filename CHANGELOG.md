@@ -16,7 +16,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Rel
 
 ### Fixed
 
-- Supported `Include` directives in `~/.ssh/config`, expanding included files recursively (including `~` paths, paths relative to `~/.ssh`, glob patterns, and includes inside `Host` blocks) instead of rejecting matching hosts with `SSH config include is not supported`; missing included files are ignored.
+- Connecting to a host whose login shell lacks Bash or GNU `timeout`, such as Windows OpenSSH with the default `cmd.exe`, now fails with a message naming that requirement and pointing to the README's Windows setup; it used to surface only the shell's own error, such as Windows `TIMEOUT` syntax help (#22).
+- Supported `Include` directives in `~/.ssh/config`, expanding included files recursively (including `~` paths, paths relative to `~/.ssh`, glob patterns, and includes inside `Host` blocks) instead of rejecting matching hosts with `SSH config include is not supported`; missing included files are ignored (#23).
 - Capped the persisted full-output file that truncated remote exec results point at to 100 MB, so a chatty or hostile remote command can no longer fill local disk; the exec result now states when the persisted file was truncated.
 - Capped the stdout/stderr that remote control commands accumulate in memory at 4 MB — ample for the handshake, cwd-change, mime-probe, and bounded-read commands that use that path — so a hostile SSH server streaming output until the remote timeout can no longer exhaust the agent's memory; the channel keeps draining, so exit codes and timeout handling are unchanged.
 

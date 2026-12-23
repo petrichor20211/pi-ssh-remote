@@ -94,6 +94,16 @@ pi install npm:pi-ssh-remote
 
 本地要求 Node.js 20+。远程服务器需要提供 Bash、SFTP 和 GNU `timeout`。
 
+### Windows 远程主机
+
+Windows 自带的 OpenSSH 默认登录到 `cmd.exe`，里面没有 Bash 和 GNU `timeout`。在 Windows 主机上把默认 shell 设为 Git Bash，再重新连接：
+
+```powershell
+New-ItemProperty -Path 'HKLM:\SOFTWARE\OpenSSH' -Name DefaultShell `
+  -Value 'C:\Program Files\Git\bin\bash.exe' -PropertyType String -Force
+Restart-Service sshd
+```
+
 ## 快速开始
 
 连接服务器：

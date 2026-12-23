@@ -791,6 +791,21 @@ function execRemote(
   });
 }
 
+const REMOTE_SHELL_REQUIREMENT =
+  "The remote host needs Bash and GNU timeout on the SSH login shell's PATH. "
+  + "On Windows OpenSSH, set the DefaultShell to Git Bash (see the README section on Windows remotes).";
+
+// Probes the exact login-shell wrapper (timeout + bash -lc) without depending on cd -- ~,
+// so Windows cmd.exe still trips even when bash.exe (Git Bash / WSL) happens to be on PATH.
+async function remoteShellMissing(client: SshClient): Promise<boolean> {
+  try {
+    await execRemote(client, "true", false, 5);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 const abortedError = (): Error => new Error("aborted");
 
 // Rejects as soon as `signal` aborts, even if `promise` is still pending.
@@ -1188,8 +1203,10 @@ export default function sshRemoteExtension(pi: ExtensionAPI) {
       attachClient(state);
       return state;
     } catch (error) {
+      let message = (error as Error).message;
+      if (client && await remoteShellMissing(client)) message = `${REMOTE_SHELL_REQUIREMENT}\nRemote output: ${message}`;
       client?.end();
-      throw new Error(`${(error as Error).message}\nSSH command: ${parsed.command}`);
+      throw new Error(`${message}\nSSH command: ${parsed.command}`);
     }
   };
 
